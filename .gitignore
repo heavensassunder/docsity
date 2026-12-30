@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyInstaller output
+build/
+dist/
+*.spec
+
+# App runtime data (never commit these)
+config.json
+progress.json
+docsity_profile/
+logs/
+compressed/
+to_upload/
+finished/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
