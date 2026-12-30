@@ -66,11 +66,11 @@ class FilenameTests(unittest.TestCase):
                          "CON_NURS_6531.pdf")
         self.assertEqual(sanitize_filename("CON.pdf"), "_CON.pdf")
         self.assertEqual(sanitize_filename("NUL"), "_NUL.pdf")
-        self.assertEqual(sanitize_filename("NURS 6531 Nursing Guide.pdf"), 
+        self.assertEqual(sanitize_filename("NURS 6531 Nursing Guide.pdf"),
                          "NURS_6531_Nursing_Guide.pdf")
-        self.assertEqual(sanitize_filename("NURS 6531 Nursing Guide"), 
+        self.assertEqual(sanitize_filename("NURS 6531 Nursing Guide"),
                          "NURS_6531_Nursing_Guide.pdf")
-        self.assertEqual(sanitize_filename("NURS 6531 Nursing Guide...   "), 
+        self.assertEqual(sanitize_filename("NURS 6531 Nursing Guide...   "),
                          "NURS_6531_Nursing_Guide.pdf")
 
     def test_long_name_and_ai_fallback(self):
