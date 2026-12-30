@@ -23,8 +23,9 @@ SYSTEM_PROMPT = """You prepare study documents for sale on Docsity. You are give
 - "unit_code": the course/unit code found in the document (e.g. "NURS 6531"), or null
 - "university": the university this document belongs to. Use the web search results when available; otherwise use your best knowledge, or null if unknown.
 - "subject": the short subject name as it would appear on Docsity (e.g. "Nursing")
-- "title": a catchy, searchable title, MAXIMUM 90 characters, include the unit code
-- "description": 2-4 sentences describing the content and the topics covered, MAXIMUM 1000 characters
+- "title": a catchy, searchable title, MAXIMUM 90 characters, include the unit code when known
+- "description": 2-4 useful sentences describing the content and topics covered from the supplied pages and unit code, MAXIMUM 1000 characters
+- "filename": a clean descriptive PDF filename stem without an extension, preferably unit code, subject, document type and year separated by underscores (example: NURS_6531_Nursing_Exam_Prep_2026)
 - "doc_type": exactly one of: {doc_types}
 - "typology": exactly one of: {typologies}
 - "academic_year": e.g. "2026/2027" if stated or clearly guessable, else null
@@ -41,8 +42,9 @@ def analyze_document(text: str, filename: str, provider: str, api_key: str,
     raw = _call_provider(provider, api_key, model, user_msg)
     data = _parse_json(raw)
 
-    data["title"] = (data.get("title") or filename).strip()[:90]
-    data["description"] = (data.get("description") or "").strip()[:1000]
+    data["title"] = str(data.get("title") or filename).strip()[:90]
+    data["description"] = str(data.get("description") or "").strip()[:1000]
+    data["filename"] = str(data.get("filename") or data.get("file_name") or "").strip()
     data["university"] = (data.get("university") or "").strip()
     data["subject"] = (data.get("subject") or "").strip()
     data["doc_type"] = (data.get("doc_type") or "Notes").strip()

@@ -1,0 +1,19 @@
+# Local Python and build output
+.venv/
+__pycache__/
+*.py[cod]
+docsity-uploader-github/build/
+docsity-uploader-github/dist/
+docsity-uploader-github/*.spec
+
+# Runtime state, credentials and user documents
+config.json
+progress.json
+progress.json.tmp
+docsity_profile/
+logs/
+compressed/
+test_uploads/
+to_upload/
+finished/
+*.pdf

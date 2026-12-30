@@ -5,6 +5,7 @@
   "ai_api_key": "",
   "ai_model": "gpt-4o-mini",
   "default_price_points": 100,
+  "price_rules": [],
   "academic_year": "2026/2027",
   "document_about": "University",
   "delay_min_seconds": 15,
