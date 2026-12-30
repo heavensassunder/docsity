@@ -3,27 +3,42 @@ name: Build Windows EXE
 on:
   push:
     branches: [ main ]
+  pull_request:
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: windows-latest
+  test:
+    runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: docsity-uploader-github
-
+        working-directory: .
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run pipeline tests
+        run: python -m unittest discover -s tests -v
 
-      - name: Build EXE
-        run: call build.bat
-
-      - name: Upload Artifact
+  build:
+    needs: test
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Build DocsityUploader.exe
+        run: python -m PyInstaller --onefile --windowed --name DocsityUploader --collect-all playwright run.py
+      - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
           name: DocsityUploader
-          path: docsity-uploader-github/dist/DocsityUploader.exe
+          path: dist/DocsityUploader.exe

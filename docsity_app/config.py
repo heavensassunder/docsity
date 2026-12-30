@@ -25,6 +25,7 @@ DEFAULTS = {
     "ai_api_key": "",
     "ai_model": "gpt-4o-mini",        # cheap/fast model recommended for 9000 docs
     "default_price_points": 100,      # Docsity premium points (20-500)
+    "price_rules": [],                # optional ordered rules; later matches win
     "academic_year": "2026/2027",
     "document_about": "University",   # University | High School | Licensing & Certifications
     "delay_min_seconds": 15,          # random delay between uploads (anti-bot)

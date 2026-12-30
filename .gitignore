@@ -12,9 +12,11 @@ dist/
 # App runtime data (never commit these)
 config.json
 progress.json
+progress.json.tmp
 docsity_profile/
 logs/
 compressed/
+test_uploads/
 to_upload/
 finished/
 
