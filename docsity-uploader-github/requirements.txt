@@ -1,7 +1,0 @@
-PyMuPDF>=1.24
-playwright>=1.44
-openai>=1.40
-anthropic>=0.34
-google-generativeai>=0.7
-ddgs>=9.0
-pyinstaller>=6.0
