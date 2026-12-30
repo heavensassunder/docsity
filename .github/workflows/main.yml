@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: docsity-uploader-github
+        working-directory: .
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,7 +27,7 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: docsity-uploader-github
+        working-directory: .
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,4 +41,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DocsityUploader
-          path: docsity-uploader-github/dist/DocsityUploader.exe
+          path: dist/DocsityUploader.exe

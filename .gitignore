@@ -1,12 +1,15 @@
-# Local Python and build output
-.venv/
+# Python
 __pycache__/
 *.py[cod]
-docsity-uploader-github/build/
-docsity-uploader-github/dist/
-docsity-uploader-github/*.spec
+.venv/
+venv/
 
-# Runtime state, credentials and user documents
+# PyInstaller output
+build/
+dist/
+*.spec
+
+# App runtime data (never commit these)
 config.json
 progress.json
 progress.json.tmp
@@ -16,4 +19,8 @@ compressed/
 test_uploads/
 to_upload/
 finished/
-*.pdf
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

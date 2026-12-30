@@ -73,7 +73,6 @@ Requires Python 3.11+ from python.org (tick *Add python.exe to PATH*). Then doub
 Run the offline pipeline tests with:
 
 ```bash
-cd docsity-uploader-github
 python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt  # Windows: .venv\Scripts\python ...
 .venv/bin/python -m unittest discover -s tests -v
