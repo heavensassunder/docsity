@@ -15,18 +15,18 @@ from .pdf_reader import extract_text, file_size_mb
 from .pricing import select_price
 from .state import ProgressState, file_fingerprint
 from .uploader import (BillingModalDetected, DocsityUploader, NotLoggedIn,
-                       UploadFailed)
+                       SecurityCheckDetected, UploadFailed)
 from .web_search import search_unit_code
 
-UNIT_CODE_RE = None  # Kept out of the pipeline: the AI extracts from page one.
 DOCSITY_MAX_BYTES = 30_000_000
 
 
 class Processor:
-    def __init__(self, cfg: dict, log_fn, progress_fn, base_dir=None):
+    def __init__(self, cfg: dict, log_fn, progress_fn, base_dir=None, pause_fn=None):
         self.cfg = cfg
         self.log = log_fn
         self.progress = progress_fn
+        self.pause_fn = pause_fn
         self.base_dir = Path(base_dir or BASE_DIR)
         self.stop_event = threading.Event()
         self.pause_event = threading.Event()
@@ -97,9 +97,11 @@ class Processor:
             try:
                 self._process_one(path, fin_dir, fingerprint)
                 done += 1
-            except (BillingModalDetected, NotLoggedIn) as error:
+            except (BillingModalDetected, NotLoggedIn, SecurityCheckDetected) as error:
                 self.log(str(error))
                 self.keep_browser_open = True
+                if self.pause_fn:
+                    self.pause_fn(str(error))
                 break
             except Exception as error:
                 failed += 1
@@ -115,10 +117,12 @@ class Processor:
                 self.log(f"Waiting {delay:.0f}s before the next file...")
                 self._interruptible_sleep(delay)
 
-        if not self.keep_browser_open:
+        if self.keep_browser_open:
+            self.log("Run paused. Complete the manual action and press Start again.")
+        else:
             self.uploader.close()
-        label = "Checked" if cfg["test_mode"] else "Uploaded"
-        self.log(f"Run finished. {label}: {done}, Failed: {failed}.")
+            label = "Checked" if cfg["test_mode"] else "Uploaded"
+            self.log(f"Run finished. {label}: {done}, Failed: {failed}.")
 
     def _interruptible_sleep(self, seconds: float):
         end = time.time() + seconds

@@ -25,7 +25,10 @@ class App(tk.Tk):
         self.log_q = queue.Queue()
         self.processor = None
         self.paused = False
-        self.login_uploader = DocsityUploader(BASE_DIR, self._log)
+        self.login_uploader = DocsityUploader(
+            BASE_DIR, self._log, pause_fn=self._queue_pause)
+        self.login_thread = None
+        self.login_stop = threading.Event()
 
         self._build_ui()
         self._load_fields()
@@ -178,6 +181,9 @@ class App(tk.Tk):
     def _log(self, msg):
         self.log_q.put(("log", msg))
 
+    def _queue_pause(self, message):
+        self.log_q.put(("pause", message))
+
     def _progress(self, done, failed, total, current):
         self.log_q.put(("progress", (done, failed, total, current)))
 
@@ -197,14 +203,35 @@ class App(tk.Tk):
                     self.counts_label.config(
                         text=f"Uploaded: {done}   Failed: {failed}   Total: {total}")
                     self.status_label.config(text=f"Current: {current}")
+                elif kind == "pause":
+                    self._set_running(False)
+                    self.status_label.config(text="Paused - manual action needed")
+                    messagebox.showwarning("Manual action needed", payload)
                 elif kind == "done":
                     self._set_running(False)
-                    self.status_label.config(text="Finished.")
+                    paused = bool(payload)
+                    self.status_label.config(
+                        text="Paused - manual action needed" if paused else "Finished.")
         except queue.Empty:
             pass
         self.after(120, self._poll_queue)
 
     # ---------------- actions ----------------
+    def _stop_login_monitor(self):
+        self.login_stop.set()
+        if self.login_thread is not None and self.login_thread.is_alive():
+            self.login_thread.join(timeout=2)
+        if self.login_thread is not None and self.login_thread.is_alive():
+            return False
+        self.login_thread = None
+        return True
+
+    def _run_login(self, stop_event):
+        try:
+            self.login_uploader.open_login_browser(stop_event=stop_event)
+        except Exception as error:
+            self._log(f"Login browser error: {error}")
+
     def _close_worker_browser(self):
         """Release the saved Docsity profile before opening another browser."""
         if self.processor is not None:
@@ -217,9 +244,16 @@ class App(tk.Tk):
         self._read_fields()
         save_config(self.cfg)
         self._close_worker_browser()
+        if not self._stop_login_monitor():
+            messagebox.showwarning(
+                "Login browser still open",
+                "Close the login browser window, then try again.")
+            return
         self._log("Opening Docsity login browser...")
-        threading.Thread(target=self.login_uploader.open_login_browser,
-                         daemon=True).start()
+        self.login_stop = threading.Event()
+        self.login_thread = threading.Thread(
+            target=self._run_login, args=(self.login_stop,), daemon=True)
+        self.login_thread.start()
         messagebox.showinfo(
             "Log in to Docsity",
             "A browser window has opened.\n\n"
@@ -242,8 +276,14 @@ class App(tk.Tk):
         # If a previous run paused for login/billing, the user has had a chance
         # to fill it in the still-open browser. Close it before reusing the profile.
         self._close_worker_browser()
+        if not self._stop_login_monitor():
+            messagebox.showwarning(
+                "Login browser still open",
+                "Close the login browser window, then press Start again.")
+            return
         self.login_uploader.close()  # free the profile before the worker uses it
-        self.processor = Processor(self.cfg, self._log, self._progress)
+        self.processor = Processor(self.cfg, self._log, self._progress,
+                                   pause_fn=self._queue_pause)
         self.paused = False
         threading.Thread(target=self._run_worker, daemon=True).start()
         self._set_running(True)
@@ -255,7 +295,7 @@ class App(tk.Tk):
         except Exception as e:
             self._log(f"Unexpected error: {e}")
         finally:
-            self.log_q.put(("done", None))
+            self.log_q.put(("done", self.processor.keep_browser_open))
 
     def _on_pause(self):
         if self.processor is None:
@@ -282,7 +322,8 @@ class App(tk.Tk):
         if self.processor is not None:
             self.processor.request_stop()
             self._close_worker_browser()
-        self.login_uploader.close()
+        if self._stop_login_monitor():
+            self.login_uploader.close()
         self._read_fields()
         save_config(self.cfg)
         self.destroy()

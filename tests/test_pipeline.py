@@ -15,7 +15,7 @@ from docsity_app.ai_analyzer import SYSTEM_PROMPT, analyze_document
 from docsity_app.filenames import metadata_filename, sanitize_filename, unique_path
 from docsity_app.pricing import select_price
 from docsity_app.state import ProgressState, file_fingerprint
-from docsity_app.uploader import UploadFailed
+from docsity_app.uploader import SecurityCheckDetected, UploadFailed
 
 
 def make_pdf(path: Path, unit="NURS 6531", marker="one"):
@@ -278,6 +278,25 @@ class PipelineTests(unittest.TestCase):
             "NURS_6531_Nursing_Exam_Prep_2026 (2).pdf",
         ])
         self.assertEqual(len(list(self.finished_dir.iterdir())), 2)
+
+    def test_security_check_stops_batch_without_marking_file_failed(self):
+        first = self.input_dir / "first.pdf"
+        second = self.input_dir / "second.pdf"
+        first.write_bytes(b"first")
+        second.write_bytes(b"second")
+        uploader = FakeUploader()
+        pauses = []
+        with patch.object(processor_module, "DocsityUploader", return_value=uploader), \
+             patch.object(processor_module.Processor, "_process_one",
+                          side_effect=SecurityCheckDetected("security blocked")) as process:
+            instance = processor_module.Processor(
+                self.cfg, self.logs.append, lambda *args: None,
+                base_dir=self.root, pause_fn=pauses.append)
+            instance.run()
+        self.assertEqual(process.call_count, 1)
+        self.assertTrue(instance.keep_browser_open)
+        self.assertEqual(pauses, ["security blocked"])
+        self.assertIsNone(instance.state.get("first.pdf"))
 
     def test_larger_compressed_copy_is_discarded(self):
         source = self.input_dir / "TILA (4291).pdf"

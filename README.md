@@ -65,7 +65,7 @@ Requires Python 3.11+ from python.org (tick *Add python.exe to PATH*). Then doub
 - **Billing modal:** appears once, on your first sale. The app pauses and tells you to fill it in the browser, then press Start again.
 - **Docsity review:** uploaded documents take ~48 hours to be approved and appear in the store. That's on Docsity's side and doesn't block the tool.
 - **Speed:** each file takes roughly 30–60 seconds plus the delay. 9,000 files = days of runtime — run it in batches or overnight.
-- **Security checks:** if Docsity shows a Cloudflare/security page, keep the browser visible and complete the login manually. The app cannot bypass a security check.
+- **Security checks:** the app detects Docsity/Cloudflare verification pages (including extension/network configuration errors), saves a screenshot in `logs\`, shows a **Manual action needed** warning, and stops the batch instead of retrying other files. Complete verification manually, disable recommended extensions/VPN/proxy if needed, then press **Start** again. The app cannot bypass a security check.
 - **Debugging:** if a step fails, a screenshot is saved in `logs\` so you can see exactly where it broke. If Docsity changes its page layout, those screenshots show what needs adjusting.
 
 ## Tests and live validation

@@ -24,6 +24,25 @@ from playwright.sync_api import expect, sync_playwright
 
 UPLOAD_URL = "https://www.docsity.com/en/documents/upload/?flowType=seller"
 LOGIN_URL = "https://www.docsity.com/en/users/login/"
+SECURITY_CHECK_MESSAGE = (
+    "Docsity security verification is blocking the browser. Complete any "
+    "verification manually in the open browser; disable browser extensions, "
+    "VPN or proxy if Docsity recommends it, then press Start again. The app "
+    "cannot bypass this security check. No further files will be processed "
+    "until then. If you already clicked Upload, check Docsity before retrying "
+    "the current file."
+)
+SECURITY_TEXT_MARKERS = (
+    "Performing security verification",
+    "verify you are human",
+    "security service to protect against malicious bots",
+    "Incompatible browser extension or network configuration",
+    "blocked the security verification process",
+)
+
+
+class SecurityCheckDetected(Exception):
+    """Docsity's security service is preventing browser automation."""
 
 
 class NotLoggedIn(Exception):
@@ -63,9 +82,29 @@ def _best_match(options, wanted):
     return best if best_score else None
 
 
+def _security_check_reason(page):
+    """Return a specific security-page marker, or None for a normal page."""
+    try:
+        url = (page.url or "").lower()
+        title = (page.title() or "").lower()
+        if "docsity.com" in url and "just a moment" in title:
+            return "Just a moment..."
+        for marker in SECURITY_TEXT_MARKERS:
+            try:
+                if page.get_by_text(marker, exact=False).first.is_visible(timeout=250):
+                    return marker
+            except Exception:
+                # The page may be navigating while we inspect it.
+                pass
+    except Exception:
+        pass
+    return None
+
+
 class DocsityUploader:
-    def __init__(self, base_dir, log_fn, headless: bool = False):
+    def __init__(self, base_dir, log_fn, headless: bool = False, pause_fn=None):
         self.base_dir = Path(base_dir)
+        self.pause_fn = pause_fn
         self.profile_dir = self.base_dir / "docsity_profile"
         self.screenshot_dir = self.base_dir / "logs"
         self.screenshot_dir.mkdir(parents=True, exist_ok=True)
@@ -104,14 +143,42 @@ class DocsityUploader:
                 pass
         self._ctx = self._page = self._pw = None
 
-    def open_login_browser(self):
-        """Open the browser so the user can log in manually (once)."""
+    def open_login_browser(self, stop_event=None):
+        """Open the browser for manual login and report a security block once."""
         self._launch()
-        self._page.goto(LOGIN_URL, wait_until="domcontentloaded")
+        try:
+            self._page.goto(LOGIN_URL, wait_until="domcontentloaded")
+        except Exception:
+            if _security_check_reason(self._page):
+                self._report_login_security_check()
+                return
+            raise
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if stop_event is not None and stop_event.is_set():
+                return
+            if self._page.is_closed():
+                return
+            if _security_check_reason(self._page):
+                self._report_login_security_check()
+                return
+            self._page.wait_for_timeout(500)
         self.log("Browser opened. Log in to Docsity, then close the browser "
                  "window and press Start.")
 
     # ---------------- small helpers ----------------
+    def _report_login_security_check(self):
+        self._shot(self._page, "security_check_login")
+        self.log(SECURITY_CHECK_MESSAGE)
+        if self.pause_fn:
+            self.pause_fn(SECURITY_CHECK_MESSAGE)
+
+    def _raise_for_security_check(self, page):
+        reason = _security_check_reason(page)
+        if reason:
+            self._shot(page, "security_check")
+            raise SecurityCheckDetected(f"{SECURITY_CHECK_MESSAGE} Detected: {reason}.")
+
     def _shot(self, page, tag):
         path = self.screenshot_dir / f"{time.strftime('%Y%m%d-%H%M%S')}_{tag}.png"
         try:
@@ -199,20 +266,25 @@ class DocsityUploader:
         page = self._page
         try:
             return self._upload(page, file_path, meta, test_mode)
-        except (NotLoggedIn, BillingModalDetected):
+        except (NotLoggedIn, BillingModalDetected, SecurityCheckDetected):
             raise
         except Exception as e:
+            if _security_check_reason(page):
+                self._shot(page, "security_check")
+                raise SecurityCheckDetected(SECURITY_CHECK_MESSAGE) from e
             self._shot(page, "error")
             raise UploadFailed(str(e)) from e
 
     def _upload(self, page, file_path, meta, test_mode):
         page.goto(UPLOAD_URL, wait_until="domcontentloaded")
         page.wait_for_timeout(2500)
+        self._raise_for_security_check(page)
         if any(x in page.url for x in ("login", "signin", "signup")):
             raise NotLoggedIn("Docsity session expired - log in in the open "
                               "browser window, then press Start again.")
         self._dismiss_banners(page)
         self._check_billing(page)
+        self._raise_for_security_check(page)
 
         # --- attach the file ---
         page.locator('input[type="file"]').first.set_input_files(str(file_path))
@@ -311,6 +383,7 @@ class DocsityUploader:
         confirm = page.get_by_role(
             "button", name=re.compile(r"^(confirm|yes|publish)\b", re.I))
         while time.time() < deadline:
+            self._raise_for_security_check(page)
             # The billing modal can appear after Upload on the first sale.
             self._check_billing(page)
             if "/documents/upload" not in page.url:
